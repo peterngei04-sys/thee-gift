@@ -2,6 +2,10 @@
 {
   "rewrites": [
     {
+      "source": "/gift/:token",
+      "destination": "/api/gift/:token"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
