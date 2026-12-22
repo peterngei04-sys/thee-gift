@@ -1,8 +1,9 @@
 
 {
-  "routes": [
+  
+  "rewrites": [
     {
-      "src": "/gift/([^/]+)",
+      "source": "/gift/:token",
       "has": [
         {
           "type": "header",
@@ -10,14 +11,11 @@
           "value": "(?i).*(WhatsApp|facebookexternalhit|Facebot|Twitterbot|LinkedInBot|TelegramBot|Discordbot|Slackbot|Pinterest|SkypeUriPreview).*"
         }
       ],
-      "dest": "/api/gift/$1"
+      "destination": "/api/gift/:token"
     },
     {
-      "handle": "filesystem"
-    },
-    {
-      "src": "/(.*)",
-      "dest": "/index.html"
+      "source": "/((?!api/).*)",
+      "destination": "/index.html"
     }
   ]
 }
