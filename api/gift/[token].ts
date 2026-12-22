@@ -64,23 +64,24 @@ export default async function handler(
       supabaseServiceKey
     );
 
-    const { data, error } = await supabase
-      .from("gift_links")
-      .select(`
-        token,
-        occasions!inner (
-          occasion_type,
-          opening_date,
-          active,
-          profiles!inner (
-            username,
-            full_name
-          )
-        )
-      `)
-      .eq("token", token)
-      .eq("occasions.active", true)
-      .maybeSingle();
+    
+const { data, error } = await supabase
+  .from("gift_links")
+  .select(`
+    token,
+    occasions!gift_links_occasion_id_fkey!inner (
+      occasion_type,
+      opening_date,
+      active,
+      profiles!occasions_user_id_fkey!inner (
+        username,
+        full_name
+      )
+    )
+  `)
+  .eq("token", token)
+  .eq("occasions.active", true)
+  .maybeSingle();
 
     if (error) {
       console.error("Gift preview Supabase error:", {
