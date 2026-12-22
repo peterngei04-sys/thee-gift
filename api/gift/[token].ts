@@ -3,7 +3,7 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { createClient } from "@supabase/supabase-js";
 
 interface Recipient {
-  username: string;
+  username: string | null;
   full_name: string | null;
 }
 
@@ -11,22 +11,13 @@ interface Occasion {
   occasion_type: string;
   opening_date: string;
   active: boolean | null;
-  profiles: Recipient;
+  profiles: Recipient | Recipient[];
 }
 
 interface GiftLink {
   token: string;
-  occasions: Occasion;
+  occasions: Occasion | Occasion[];
 }
-
-const supabaseUrl = process.env.SUPABASE_URL;
-const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-if (!supabaseUrl || !supabaseServiceKey) {
-  throw new Error("Missing Supabase server environment variables");
-}
-
-const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
 const SITE_URL = "https://thee-gift.vercel.app";
 
@@ -49,11 +40,30 @@ export default async function handler(
 
   const token = req.query.token;
 
-  if (typeof token !== "string") {
+  if (typeof token !== "string" || !token.trim()) {
     return res.status(400).send("Invalid gift link");
   }
 
   try {
+    // Check environment variables inside the handler.
+    const supabaseUrl = process.env.SUPABASE_URL;
+    const supabaseServiceKey =
+      process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+    if (!supabaseUrl || !supabaseServiceKey) {
+      console.error("Missing Supabase environment variables:", {
+        SUPABASE_URL: Boolean(supabaseUrl),
+        SUPABASE_SERVICE_ROLE_KEY: Boolean(supabaseServiceKey),
+      });
+
+      return res.status(500).send("Server configuration error");
+    }
+
+    const supabase = createClient(
+      supabaseUrl,
+      supabaseServiceKey
+    );
+
     const { data, error } = await supabase
       .from("gift_links")
       .select(`
@@ -70,10 +80,16 @@ export default async function handler(
       `)
       .eq("token", token)
       .eq("occasions.active", true)
-      .maybeSingle<GiftLink>();
+      .maybeSingle();
 
     if (error) {
-      console.error("Supabase error:", error.message);
+      console.error("Gift preview Supabase error:", {
+        message: error.message,
+        code: error.code,
+        details: error.details,
+        hint: error.hint,
+      });
+
       return res.status(500).send("Unable to load gift preview");
     }
 
@@ -81,11 +97,27 @@ export default async function handler(
       return res.status(404).send("Gift link not found");
     }
 
-    const recipient = data.occasions.profiles;
+    const gift = data as unknown as GiftLink;
+
+    const occasion = Array.isArray(gift.occasions)
+      ? gift.occasions[0]
+      : gift.occasions;
+
+    if (!occasion) {
+      return res.status(404).send("Gift occasion not found");
+    }
+
+    const profile = Array.isArray(occasion.profiles)
+      ? occasion.profiles[0]
+      : occasion.profiles;
+
+    if (!profile) {
+      return res.status(404).send("Gift recipient not found");
+    }
 
     const recipientName =
-      recipient.full_name?.trim() ||
-      recipient.username?.trim() ||
+      profile.full_name?.trim() ||
+      profile.username?.trim() ||
       "Someone special";
 
     const title = `A Little Surprise for ${recipientName}! 🎁`;
@@ -97,7 +129,8 @@ export default async function handler(
     const giftUrl =
       `${SITE_URL}/gift/${encodeURIComponent(token)}`;
 
-    const imageUrl = `${SITE_URL}/thee-gift-preview.jpg`;
+    const imageUrl =
+      `${SITE_URL}/thee-gift-preview.jpg`;
 
     const html = `<!DOCTYPE html>
 <html lang="en">
@@ -122,13 +155,11 @@ export default async function handler(
   <meta name="twitter:title" content="${escapeHtml(title)}" />
   <meta name="twitter:description" content="${escapeHtml(description)}" />
   <meta name="twitter:image" content="${escapeHtml(imageUrl)}" />
-
-  
 </head>
+
 <body>
   <p>${escapeHtml(description)}</p>
   <a href="${escapeHtml(giftUrl)}">Open your surprise</a>
-  
 </body>
 </html>`;
 
@@ -140,7 +171,8 @@ export default async function handler(
     );
 
   } catch (error) {
-    console.error("Gift preview error:", error);
+    console.error("Gift preview unexpected error:", error);
+
     return res.status(500).send("Something went wrong");
   }
 }
