@@ -187,17 +187,17 @@ export default function Gift() {
               </div>
 
               <form onSubmit={handleSubmit}>
-                <label htmlFor="senderName">Who's sending the magic?</label>
+                <label htmlFor="senderName">Who's sending the magic? YOUR CHOICE WANNA GIVE THE A NAME OR LEAVE IT BLANK BUT ADD A HINT TO GET THEM GUESSING 😉 </label>
                 <input
                   id="senderName"
                   type="text"
-                  placeholder="Your name goes here ✨"
+                  placeholder="Your name goes here ✨ or not if its a mystery"
                   value={senderName}
                   onChange={(e) => setSenderName(e.target.value)}
                   maxLength={100}
                 />
 
-                <label htmlFor="senderHint">Want to leave a little mystery?</label>
+                <label htmlFor="senderHint">Didn't put your name Want to leave a little help to solve the mystery?</label>
                 <input
                   id="senderHint"
                   type="text"
