@@ -123,14 +123,12 @@ export default async function handler(
   <meta name="twitter:description" content="${escapeHtml(description)}" />
   <meta name="twitter:image" content="${escapeHtml(imageUrl)}" />
 
-  <meta http-equiv="refresh" content="0;url=${escapeHtml(giftUrl)}" />
+  
 </head>
 <body>
   <p>${escapeHtml(description)}</p>
   <a href="${escapeHtml(giftUrl)}">Open your surprise</a>
-  <script>
-    window.location.replace(${JSON.stringify(giftUrl)});
-  </script>
+  
 </body>
 </html>`;
 
