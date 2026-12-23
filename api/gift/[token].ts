@@ -2,23 +2,6 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { createClient } from "@supabase/supabase-js";
 
-interface Recipient {
-  username: string | null;
-  full_name: string | null;
-}
-
-interface Occasion {
-  occasion_type: string;
-  opening_date: string;
-  active: boolean | null;
-  profiles: Recipient | Recipient[];
-}
-
-interface GiftLink {
-  token: string;
-  occasions: Occasion | Occasion[];
-}
-
 const SITE_URL = "https://thee-gift.vercel.app";
 
 function escapeHtml(value: string): string {
@@ -40,85 +23,58 @@ export default async function handler(
 
   const token = req.query.token;
 
-  if (typeof token !== "string" || !token.trim()) {
+  if (
+    typeof token !== "string" ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(token)
+  ) {
     return res.status(400).send("Invalid gift link");
   }
 
   try {
-    // Check environment variables inside the handler.
     const supabaseUrl = process.env.SUPABASE_URL;
-    const supabaseServiceKey =
-      process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-    if (!supabaseUrl || !supabaseServiceKey) {
-      console.error("Missing Supabase environment variables:", {
-        SUPABASE_URL: Boolean(supabaseUrl),
-        SUPABASE_SERVICE_ROLE_KEY: Boolean(supabaseServiceKey),
-      });
-
+    if (!supabaseUrl || !supabaseKey) {
+      console.error("Missing Supabase server configuration");
       return res.status(500).send("Server configuration error");
     }
 
     const supabase = createClient(
       supabaseUrl,
-      supabaseServiceKey
+      supabaseKey
     );
 
-    
-const { data, error } = await supabase
-  .from("gift_links")
-  .select(`
-    token,
-    occasions!gift_links_occasion_id_fkey!inner (
-      occasion_type,
-      opening_date,
-      active,
-      profiles!occasions_user_id_fkey!inner (
-        username,
-        full_name
-      )
-    )
-  `)
-  .eq("token", token)
-  .eq("occasions.active", true)
-  .maybeSingle();
+    const { data, error } = await supabase.rpc(
+      "get_gift_preview",
+      { p_token: token }
+    );
 
     if (error) {
-      console.error("Gift preview Supabase error:", {
-        message: error.message,
-        code: error.code,
-        details: error.details,
-        hint: error.hint,
-      });
+  console.error("GIFT_PREVIEW_RPC_ERROR", {
+    message: error.message,
+    code: error.code,
+    details: error.details,
+    hint: error.hint,
+  });
 
-      return res.status(500).send("Unable to load gift preview");
-    }
+  return res.status(500).json({
+    error: "Gift preview RPC failed",
+    message: error.message,
+    code: error.code,
+    details: error.details,
+    hint: error.hint,
+  });
+}
 
-    if (!data) {
+    if (!data || data.length === 0) {
       return res.status(404).send("Gift link not found");
     }
 
-    const gift = data as unknown as GiftLink;
-
-    const occasion = Array.isArray(gift.occasions)
-      ? gift.occasions[0]
-      : gift.occasions;
-
-    if (!occasion) {
-      return res.status(404).send("Gift occasion not found");
-    }
-
-    const profile = Array.isArray(occasion.profiles)
-      ? occasion.profiles[0]
-      : occasion.profiles;
-
-    if (!profile) {
-      return res.status(404).send("Gift recipient not found");
-    }
+    const gift = data[0];
 
     const recipientName =
-      profile.full_name?.trim() ||
-      profile.username?.trim() ||
+      gift.full_name?.trim() ||
+      gift.username?.trim() ||
       "Someone special";
 
     const title = `A Little Surprise for ${recipientName}! 🎁`;
@@ -127,11 +83,9 @@ const { data, error } = await supabase
       `Make ${recipientName}'s day a little more special. ` +
       "Send a heartfelt message, share a memory or leave them a surprise they'll love.";
 
-    const giftUrl =
-      `${SITE_URL}/gift/${encodeURIComponent(token)}`;
+    const giftUrl = `${SITE_URL}/gift/${encodeURIComponent(token)}`;
 
-    const imageUrl =
-      `${SITE_URL}/thee-gift-preview.jpg`;
+    const imageUrl = `${SITE_URL}/thee-gift-preview.jpg`;
 
     const html = `<!DOCTYPE html>
 <html lang="en">
@@ -157,7 +111,6 @@ const { data, error } = await supabase
   <meta name="twitter:description" content="${escapeHtml(description)}" />
   <meta name="twitter:image" content="${escapeHtml(imageUrl)}" />
 </head>
-
 <body>
   <p>${escapeHtml(description)}</p>
   <a href="${escapeHtml(giftUrl)}">Open your surprise</a>
@@ -173,7 +126,6 @@ const { data, error } = await supabase
 
   } catch (error) {
     console.error("Gift preview unexpected error:", error);
-
     return res.status(500).send("Something went wrong");
   }
 }
