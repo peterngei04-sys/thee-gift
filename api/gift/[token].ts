@@ -31,18 +31,20 @@ export default async function handler(
   }
 
   try {
-    const supabaseUrl = process.env.SUPABASE_URL;
-    const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const supabaseUrl = process.env.SUPABASE_URL?.trim();
+const supabaseKey =
+  process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
 
-    if (!supabaseUrl || !supabaseKey) {
-      console.error("Missing Supabase server configuration");
-      return res.status(500).send("Server configuration error");
-    }
+if (!supabaseUrl || !supabaseKey) {
+  console.error("Missing Supabase configuration");
 
-    const supabase = createClient(
-      supabaseUrl,
-      supabaseKey
-    );
+  return res.status(500).send("Server configuration error");
+}
+
+const supabase = createClient(
+  supabaseUrl,
+  supabaseKey
+);
 
     const { data, error } = await supabase.rpc(
       "get_gift_preview",
